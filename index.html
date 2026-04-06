@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="PsiTrack">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%231D9E75' width='180' height='180'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-size='70' font-weight='bold' fill='white' font-family='sans-serif'>ψ</text></svg>">
+    <link rel="manifest" href="manifest.json">
+    <title>PsiTrack Pro</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            padding: 16px;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #1D9E75 0%, #534AB7 100%);
+            color: white;
+            padding: 24px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 16px;
+        }
+        
+        .stat-card {
+            background: rgba(255,255,255,0.1);
+            padding: 12px;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+        
+        .stat-value {
+            font-size: 20px;
+            font-weight: 500;
+            margin-top: 8px;
+        }
+        
+        .buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        
+        button {
+            background: white;
+            border: 1px solid #ddd;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        button:active {
+            transform: scale(0.98);
+        }
+        
+        .section {
+            background: white;
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+            border: 1px solid #eee;
+        }
+        
+        .section h2 {
+            font-size: 18px;
+            margin-bottom: 12px;
+            color: #1D9E75;
+        }
+        
+        input[type="text"],
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            font-family: inherit;
+            font-size: 16px;
+        }
+        
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        
+        .task-item {
+            background: #f9f9f9;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>ψ PsiTrack Pro</h1>
+        <p>Tu app de organización para psicología</p>
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-label">Tareas Hoy</div>
+                <div class="stat-value" id="taskCount">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Racha</div>
+                <div class="stat-value" id="streak">0</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="buttons">
+        <button onclick="alert('📚 Glosario - En desarrollo')">📚 Glosario</button>
+        <button onclick="alert('✓ Tareas - En desarrollo')">✓ Tareas</button>
+        <button onclick="alert('⏱ Pomodoro - En desarrollo')">⏱ Timer</button>
+    </div>
+
+    <div class="section">
+        <h2>Agregar Tarea</h2>
+        <input type="text" id="taskInput" placeholder="Escribe una tarea...">
+        <button onclick="addTask()" style="width: 100%; background: #1D9E75; color: white;">Agregar</button>
+    </div>
+
+    <div class="section">
+        <h2>Tus Tareas</h2>
+        <div id="taskList"></div>
+    </div>
+
+    <div class="section">
+        <h2>Notas Rápidas</h2>
+        <textarea id="notes" placeholder="Escribe tus notas aquí..."></textarea>
+        <button onclick="saveNotes()" style="width: 100%; background: #534AB7; color: white;">Guardar Notas</button>
+    </div>
+
+    <script>
+        // Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+
+        // Cargar datos al iniciar
+        window.addEventListener('load', () => {
+            loadTasks();
+            loadNotes();
+            updateTaskCount();
+        });
+
+        // Agregar tarea
+        function addTask() {
+            const input = document.getElementById('taskInput');
+            const task = input.value.trim();
+            
+            if (task === '') {
+                alert('Por favor escribe una tarea');
+                return;
+            }
+
+            let tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+            tasks.push({
+                id: Date.now(),
+                text: task,
+                completed: false,
+                date: new Date().toLocaleDateString()
+            });
+
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+            input.value = '';
+            loadTasks();
+            updateTaskCount();
+        }
+
+        // Cargar tareas
+        function loadTasks() {
+            const tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+            const taskList = document.getElementById('taskList');
+            taskList.innerHTML = '';
+
+            tasks.forEach(task => {
+                const div = document.createElement('div');
+                div.className = 'task-item';
+                div.innerHTML = `
+                    <span style="flex: 1;">${task.text}</span>
+                    <button onclick="deleteTask(${task.id})" style="background: #ff6b6b; color: white; padding: 8px 12px; border: none; margin: 0;">✕</button>
+                `;
+                taskList.appendChild(div);
+            });
+        }
+
+        // Eliminar tarea
+        function deleteTask(id) {
+            let tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+            tasks = tasks.filter(t => t.id !== id);
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+            loadTasks();
+            updateTaskCount();
+        }
+
+        // Actualizar contador
+        function updateTaskCount() {
+            const tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+            document.getElementById('taskCount').textContent = tasks.length;
+        }
+
+        // Guardar notas
+        function saveNotes() {
+            const notes = document.getElementById('notes').value;
+            localStorage.setItem('notes', notes);
+            alert('✅ Notas guardadas');
+        }
+
+        // Cargar notas
+        function loadNotes() {
+            const notes = localStorage.getItem('notes') || '';
+            document.getElementById('notes').value = notes;
+        }
+    </script>
+</body>
+</html>
